@@ -1,0 +1,55 @@
+# Docker Compose для разработки
+version: '3.8'
+
+services:
+  # Бот в режиме разработки
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    container_name: ttsavebot-dev
+    restart: "no"
+    environment:
+      - BOT_TOKEN=${BOT_TOKEN}
+      - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:8080/bot/webhook}
+      - WEBHOOK_SECRET=${WEBHOOK_SECRET:-dev_secret}
+      - APP_HOST=0.0.0.0
+      - APP_PORT=8080
+      - REDIS_URL=redis://redis:6379/0
+      - DOWNLOAD_DIR=/app/downloads
+      - MAX_FILE_MB=100
+      - DEFAULT_MAX_RES=480
+      - AUTO_TRANSCODE=true
+      - LOG_LEVEL=DEBUG
+    volumes:
+      # Маунтим код для hot reload
+      - ./app:/app/app:ro
+      - downloads:/app/downloads
+      - ./cookies:/app/cookies:ro
+    ports:
+      - "8080:8080"
+    depends_on:
+      - redis
+    networks:
+      - bot-network
+    # Команда для разработки с автоперезагрузкой
+    command: ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--reload"]
+
+  # Redis для разработки
+  redis:
+    image: redis:7-alpine
+    container_name: ttsavebot-redis-dev
+    restart: "no"
+    ports:
+      - "6379:6379"
+    networks:
+      - bot-network
+
+networks:
+  bot-network:
+    driver: bridge
+
+volumes:
+  downloads:
+    driver: local
